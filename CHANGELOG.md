@@ -1,8 +1,25 @@
 ## main / (unreleased)
 
-* [ENHANCEMENT] Metric `yace_cloudwatch_getmetricdata_metrics_requested_total` now includes an `account_id` label.
-* [ENHANCEMENT] Metric `yace_cloudwatch_getmetricdata_metrics_billable_requests_total` expresses better how AWS bills for `GetMetricData` requests.
 * [BUGFIX] Static jobs no longer panic when a metric is configured with only percentile statistics such as `p95` by @vignesh2027. #1973
+
+## 0.69.0 / 2026-12-07
+
+* [SECURITY] Container images: drop the distrusted eMudhra root certificates. #1954
+* [ENHANCEMENT] Metric `yace_cloudwatch_getmetricdata_metrics_requested_total` now includes an `account_id` label by @jeschkies. #1974
+* [ENHANCEMENT] Metric `yace_cloudwatch_getmetricdata_metrics_billable_requests_total` expresses better how AWS bills for `GetMetricData` requests by @jeschkies. #1974
+* [BUGFIX] GetResources: handle unsupported namespaces and nil ARNs by @andriikushch. #1950
+* [CHANGE] Build with Go 1.27 by @SuperQ. #1947
+* [CHANGE] Generate `MAINTAINERS.md` from prometheus/org-infra. #1972
+* [CHANGE] Docs: fix outdated AWS URLs by @a-dragos and @andriikushch. #1920 #1951
+* [CHANGE] Synchronize common files from prometheus/prometheus. #1948 #1953 #1970 #1977
+
+**Dependency updates**
+
+* Bump the aws group (aws-sdk-go-v2 v1.42.1 to v1.48.2). #1915 #1941 #1959
+* Bump golang.org/x/sync from 0.22.0 to 0.25.0. #1942 #1979
+* Bump go.yaml.in/yaml/v2 from 2.4.4 to 2.4.5. #1980
+* Bump go.uber.org/atomic from 1.11.0 to 1.12.0. #1943
+* Bump the promci group. #1938
 
 ## 0.68.0 / 2026-09-30
 
