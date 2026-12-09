@@ -17,6 +17,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/elasticache v1.66.2
 	github.com/aws/aws-sdk-go-v2/service/iam v1.68.2
 	github.com/aws/aws-sdk-go-v2/service/lambda v1.118.2
+	github.com/aws/aws-sdk-go-v2/service/oam v1.31.2
 	github.com/aws/aws-sdk-go-v2/service/rds v1.135.0
 	github.com/aws/aws-sdk-go-v2/service/resourcegroupstaggingapi v1.42.2
 	github.com/aws/aws-sdk-go-v2/service/shield v1.44.2

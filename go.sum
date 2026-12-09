@@ -46,6 +46,8 @@ github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.14 h1:+uYcwTJB
 github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.14/go.mod h1:POa4UPRV0vUNxPl2brT7/TmPHsFZvKP86DT0eTxV9C4=
 github.com/aws/aws-sdk-go-v2/service/lambda v1.118.2 h1:CYDIykgGQuGilO8kBUaRWl95+R4YeZtuqtMdJeH649M=
 github.com/aws/aws-sdk-go-v2/service/lambda v1.118.2/go.mod h1:fIIFjKMFQ58p7lVFIHBpZxZsxgnEg6byeO5FDJvu4Ak=
+github.com/aws/aws-sdk-go-v2/service/oam v1.31.2 h1:Q9lF+gcaGW3Y25qecDgRphffMpL7KoeSOTEkX9zoieE=
+github.com/aws/aws-sdk-go-v2/service/oam v1.31.2/go.mod h1:c3dujqgEWPL4Pugndlg5A3GDT+4zRVw1ZTF6+/b0yCU=
 github.com/aws/aws-sdk-go-v2/service/rds v1.135.0 h1:d2DEOzZdL9f1R4k2Rv/IialuzyzgN/x/OrS0LQh15Ig=
 github.com/aws/aws-sdk-go-v2/service/rds v1.135.0/go.mod h1:aetvu44/qF10C/pD6wRDQ7Vs+0lk2fZMt+jE7qvFEd0=
 github.com/aws/aws-sdk-go-v2/service/resourcegroupstaggingapi v1.42.2 h1:o5Di6QmzzsWg6ySLuartRjhw9jijj9edbW7bpiIPSyc=
