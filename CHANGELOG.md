@@ -1,5 +1,7 @@
 ## main / (unreleased)
 
+* [FEATURE] Add the `convert-cloudwatch-exporter-config` command to turn a prometheus/cloudwatch_exporter config into a YACE config by @cvas22. #1971
+
 ## 0.69.0 / 2026-12-07
 
 * [SECURITY] Container images: drop the distrusted eMudhra root certificates. #1954
