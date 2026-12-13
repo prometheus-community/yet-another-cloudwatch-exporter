@@ -94,9 +94,30 @@ type MetricConfig struct {
 	ExportAllDataPoints    bool
 }
 
+// DimensionMatcher extracts the values of dimensions from a resource ARN.
+// FindStringSubmatch follows the contract of regexp.Regexp.FindStringSubmatch,
+// so a *regexp.Regexp is a valid DimensionMatcher.
+type DimensionMatcher interface {
+	FindStringSubmatch(s string) []string
+}
+
 type DimensionsRegexp struct {
 	Regexp          *regexp.Regexp
 	DimensionsNames []string
+	// Matcher, when set, is used in place of Regexp to extract dimension values
+	// from an ARN. It must give the same results as Regexp, which still has to
+	// be set (it is used for logging and as the reference pattern).
+	Matcher DimensionMatcher
+}
+
+// FindStringSubmatch extracts the dimension values of an ARN, returning
+// the whole match followed by one value per entry of DimensionsNames, or nil
+// when the ARN doesn't match.
+func (dr DimensionsRegexp) FindStringSubmatch(arn string) []string {
+	if dr.Matcher != nil {
+		return dr.Matcher.FindStringSubmatch(arn)
+	}
+	return dr.Regexp.FindStringSubmatch(arn)
 }
 
 type LabelSet map[string]struct{}

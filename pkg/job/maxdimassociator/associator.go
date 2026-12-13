@@ -93,7 +93,7 @@ func NewAssociator(logger *slog.Logger, dimensionsRegexps []model.DimensionsRege
 				continue
 			}
 
-			match := dr.Regexp.FindStringSubmatch(r.ARN)
+			match := dr.FindStringSubmatch(r.ARN)
 			if match == nil {
 				continue
 			}
@@ -118,7 +118,7 @@ func NewAssociator(logger *slog.Logger, dimensionsRegexps []model.DimensionsRege
 		// or sub-resources) and one of them doesn't match any resource.
 		// This behaviour is ok, we just want to debug log to keep track of it.
 		if assoc.debugEnabled {
-			logger.Debug("unable to define a regex mapping", "regex", dr.Regexp.String())
+			logger.Debug("unable to define a regex mapping", "regex", fmt.Sprint(dr.Regexp))
 		}
 	}
 
