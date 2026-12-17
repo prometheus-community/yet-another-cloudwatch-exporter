@@ -1,5 +1,7 @@
 ## main / (unreleased)
 
+* [BUGFIX] Static jobs no longer panic when a metric is configured with only percentile statistics such as `p95` by @vignesh2027. #1973
+
 ## 0.69.0 / 2026-12-07
 
 * [SECURITY] Container images: drop the distrusted eMudhra root certificates. #1954
