@@ -1,5 +1,7 @@
 ## main / (unreleased)
 
+* [ENHANCEMENT] Discovery: extract dimension values from resource ARNs with a compiled matcher instead of running the regular expressions of every service, making ARN association 2 to 5 times faster by @vignesh2027.
+
 ## 0.69.0 / 2026-12-07
 
 * [SECURITY] Container images: drop the distrusted eMudhra root certificates. #1954
