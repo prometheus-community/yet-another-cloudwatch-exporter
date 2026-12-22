@@ -157,7 +157,7 @@ grafana.dashboard.new(
       .addYaxis()
       .addTarget(
         grafana.target.prometheus.new(
-          expr='rate(aws_s3_total_request_latency_p95{%s, dimension_FilterId=~"$filter_id"}[2h]) * 1e3' % [allLabels],
+          expr='aws_s3_total_request_latency_p95{%s, dimension_FilterId=~"$filter_id"}' % [allLabels],
           legendFormat='{{dimension_BucketName}}',
           datasource='$datasource',
         ),
