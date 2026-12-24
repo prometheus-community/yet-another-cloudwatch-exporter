@@ -1604,3 +1604,50 @@ func Test_EnsureLabelConsistencyAndRemoveDuplicates(t *testing.T) {
 		})
 	})
 }
+
+func TestBuildMetrics_StaticNoDatapoints(t *testing.T) {
+	logger := promslog.NewNopLogger()
+
+	makeResult := func(nilToZero, addTS bool) []model.CloudwatchMetricResult {
+		return []model.CloudwatchMetricResult{
+			{
+				Data: []*model.CloudwatchData{
+					{
+						MetricName: "OperationsFailedReplication",
+						Namespace:  "AWS/S3",
+						Dimensions: []model.Dimension{{Name: "RuleId", Value: "my-rule"}},
+						MetricMigrationParams: model.MetricMigrationParams{
+							NilToZero:              nilToZero,
+							AddCloudwatchTimestamp: addTS,
+						},
+						GetMetricStatisticsResult: &model.GetMetricStatisticsResult{
+							Statistics: []string{"Sum"},
+							Results:    []*model.MetricStatisticsResult{},
+						},
+					},
+				},
+			},
+		}
+	}
+
+	t.Run("nilToZero true exports 0 when no datapoint exists", func(t *testing.T) {
+		metrics, _, err := BuildMetrics(makeResult(true, false), false, logger)
+		require.NoError(t, err)
+		require.Len(t, metrics, 1)
+		require.Equal(t, "aws_s3_operations_failed_replication_sum", metrics[0].Name)
+		require.Equal(t, 0.0, metrics[0].Value)
+	})
+
+	t.Run("nilToZero false exports NaN when no datapoint exists", func(t *testing.T) {
+		metrics, _, err := BuildMetrics(makeResult(false, false), false, logger)
+		require.NoError(t, err)
+		require.Len(t, metrics, 1)
+		require.True(t, math.IsNaN(metrics[0].Value))
+	})
+
+	t.Run("AddCloudwatchTimestamp true exports nothing when no datapoint exists", func(t *testing.T) {
+		metrics, _, err := BuildMetrics(makeResult(true, true), false, logger)
+		require.NoError(t, err)
+		require.Empty(t, metrics)
+	})
+}

@@ -247,6 +247,12 @@ func getDataPoints(cwd *model.CloudwatchData, statistic string) ([]model.DataPoi
 		average := total / float64(len(averageDataPoints))
 		return []model.DataPoint{{Value: &average, Timestamp: timestamp}}, nil
 	}
+	if !cwd.MetricMigrationParams.AddCloudwatchTimestamp {
+		return []model.DataPoint{{
+			Value:     nil,
+			Timestamp: time.Time{},
+		}}, nil
+	}
 	return nil, nil
 }
 
