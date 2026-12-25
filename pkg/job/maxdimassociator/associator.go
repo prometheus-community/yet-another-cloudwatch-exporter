@@ -231,7 +231,9 @@ func buildLabelsMap(cwMetric *model.Metric, regexpMapping *dimensionsRegexpMappi
 	for _, rDimension := range regexpMapping.dimensions {
 		for _, mDimension := range cwMetric.Dimensions {
 			if shouldTryFixDimension {
-				mDimension, dimFixApplied = fixDimension(cwMetric.Namespace, mDimension)
+				var fixed bool
+				mDimension, fixed = fixDimension(cwMetric.Namespace, mDimension)
+				dimFixApplied = dimFixApplied || fixed
 			}
 
 			if rDimension == mDimension.Name {

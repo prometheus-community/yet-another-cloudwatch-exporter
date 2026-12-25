@@ -85,6 +85,24 @@ func TestAssociatorMQ(t *testing.T) {
 			expectedResource: rabbitMQBrokerWithActiveStyleName,
 		},
 		{
+			name: "should match with Broker dimension when broker name has a number suffix and does match ARN, with additional dimensions",
+			args: args{
+				dimensionRegexps: config.SupportedServices.GetService("AWS/AmazonMQ").ToModelDimensionsRegexp(),
+				resources:        []*model.TaggedResource{rabbitMQBrokerWithActiveStyleName},
+				metric: &model.Metric{
+					MetricName: "MessageCount",
+					Namespace:  "AWS/AmazonMQ",
+					Dimensions: []model.Dimension{
+						{Name: "Broker", Value: "rabbitmq-broker-0"},
+						{Name: "Queue", Value: "my-queue"},
+						{Name: "VirtualHost", Value: "/"},
+					},
+				},
+			},
+			expectedSkip:     false,
+			expectedResource: rabbitMQBrokerWithActiveStyleName,
+		},
+		{
 			// ActiveMQ allows active/standby modes where the `Broker` dimension has values
 			// like `brokername-1` and `brokername-2` which don't match the ARN (the dimension
 			// regex will extract `Broker` as `brokername` from ARN)
