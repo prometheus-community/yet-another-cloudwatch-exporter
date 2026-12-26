@@ -24,6 +24,8 @@ import (
 	apigv2types "github.com/aws/aws-sdk-go-v2/service/apigatewayv2/types"
 	"github.com/aws/aws-sdk-go-v2/service/databasemigrationservice"
 	dmstypes "github.com/aws/aws-sdk-go-v2/service/databasemigrationservice/types"
+	"github.com/aws/aws-sdk-go-v2/service/storagegateway"
+	sgwtypes "github.com/aws/aws-sdk-go-v2/service/storagegateway/types"
 	"github.com/aws/smithy-go/middleware"
 	"github.com/stretchr/testify/require"
 
@@ -313,4 +315,35 @@ func TestDMSFilterFunc(t *testing.T) {
 			require.Equal(t, tc.outputResources, outputResources)
 		})
 	}
+}
+
+func TestStorageGatewayListTagsForResourceError(t *testing.T) {
+	sgwClient := storagegateway.New(storagegateway.Options{
+		Region: "us-east-1",
+		APIOptions: []func(*middleware.Stack) error{
+			mockAPIOption(map[string]interface{}{
+				"ListGateways": &storagegateway.ListGatewaysOutput{
+					Gateways: []sgwtypes.GatewayInfo{
+						{
+							GatewayId:   aws.String("sgw-12345678"),
+							GatewayName: aws.String("test-gw"),
+							GatewayARN:  aws.String("arn:aws:storagegateway:us-east-1:123456789012:gateway/sgw-12345678"),
+						},
+					},
+				},
+			}),
+		},
+	})
+
+	c := client{
+		scrapeMetrics:     promutil.Discard,
+		storageGatewayAPI: newStorageGatewayClientAdapter(sgwClient),
+	}
+
+	filter := ServiceFilters["AWS/StorageGateway"]
+	require.NotNil(t, filter.ResourceFunc)
+
+	resources, err := filter.ResourceFunc(context.Background(), c, model.DiscoveryJob{Namespace: "AWS/StorageGateway"}, "us-east-1")
+	require.Nil(t, resources)
+	require.ErrorContains(t, err, "error calling storageGatewayAPI.ListTagsForResource")
 }

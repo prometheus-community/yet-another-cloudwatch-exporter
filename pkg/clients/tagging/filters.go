@@ -304,8 +304,11 @@ var ServiceFilters = map[string]ServiceFilter{
 					tagsRequest := &storagegateway.ListTagsForResourceInput{
 						ResourceARN: gwa.GatewayARN,
 					}
-					tagsResponse, _ := client.storageGatewayAPI.ListTagsForResource(ctx, tagsRequest)
+					tagsResponse, err := client.storageGatewayAPI.ListTagsForResource(ctx, tagsRequest)
 					client.scrapeMetrics.StoragegatewayAPICounter.Inc()
+					if err != nil {
+						return nil, fmt.Errorf("error calling storageGatewayAPI.ListTagsForResource, %w", err)
+					}
 
 					for _, t := range tagsResponse.Tags {
 						resource.Tags = append(resource.Tags, model.Tag{Key: *t.Key, Value: *t.Value})
