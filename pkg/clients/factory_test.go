@@ -14,7 +14,12 @@ package clients
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"sync"
 	"testing"
@@ -22,6 +27,7 @@ import (
 	"unsafe"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/amp"
 	"github.com/aws/aws-sdk-go-v2/service/apigateway"
 	"github.com/aws/aws-sdk-go-v2/service/apigatewayv2"
@@ -492,6 +498,99 @@ func TestRaceConditionRefreshClear(t *testing.T) {
 	case <-time.After(60 * time.Second):
 		require.Fail(t, "Test timed out after 60 seconds")
 	}
+}
+
+func TestAwsConfigForRegion_ConfiguresCredentialsCacheExpiryWindow(t *testing.T) {
+	baseCfg := aws.Config{Region: "us-east-1"}
+	role := model.Role{RoleArn: "arn:aws:iam::123456789012:role/test-role"}
+
+	regionalCfg := awsConfigForRegion(role, &baseCfg, "us-west-2", func(_ *sts.Options) {})
+
+	cache, ok := regionalCfg.Credentials.(*aws.CredentialsCache)
+	require.True(t, ok, "expected assumed-role credentials to be wrapped in *aws.CredentialsCache")
+
+	opts := getOptions[aws.CredentialsCache, aws.CredentialsCacheOptions](cache)
+	assert.Equal(t, time.Minute, opts.ExpiryWindow)
+	assert.Equal(t, 0.5, opts.ExpiryWindowJitterFrac)
+}
+
+func TestAwsConfigForRegion_RefreshesCredentialsBeforeExpiry(t *testing.T) {
+	var calls atomic.Int32
+	stsServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		n := calls.Inc()
+		// First token expires in 20s (still valid, but within the 30-60s proactive refresh window).
+		// Second token expires in 15m (well outside the refresh window, so subsequent calls stay cached).
+		expiry := time.Now().UTC().Add(15 * time.Minute)
+		accessKey := "ASIASECOND0000000002"
+		if n == 1 {
+			expiry = time.Now().UTC().Add(20 * time.Second)
+			accessKey = "ASIAFIRST00000000001"
+		}
+		w.Header().Set("Content-Type", "text/xml")
+		_, _ = fmt.Fprintf(w, `<AssumeRoleResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">
+  <AssumeRoleResult>
+    <Credentials>
+      <AccessKeyId>%s</AccessKeyId>
+      <SecretAccessKey>secret-%d</SecretAccessKey>
+      <SessionToken>token-%d</SessionToken>
+      <Expiration>%s</Expiration>
+    </Credentials>
+  </AssumeRoleResult>
+</AssumeRoleResponse>`, accessKey, n, n, expiry.Format(time.RFC3339))
+	}))
+	defer stsServer.Close()
+
+	baseCfg := aws.Config{
+		Region:      "us-east-1",
+		Credentials: credentials.NewStaticCredentialsProvider("AKIASTATIC", "static-secret", ""),
+	}
+	role := model.Role{RoleArn: "arn:aws:iam::123456789012:role/test-role"}
+	stsOpts := func(o *sts.Options) {
+		o.BaseEndpoint = aws.String(stsServer.URL)
+	}
+
+	regionalCfg := awsConfigForRegion(role, &baseCfg, "us-west-2", stsOpts)
+
+	// 1st Retrieve acquires the short-lived token (expires in 20s), which the cache marks
+	// expired immediately after applying the 30-60s ExpiryWindow.
+	creds1, err := regionalCfg.Credentials.Retrieve(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "ASIAFIRST00000000001", creds1.AccessKeyID)
+	assert.Equal(t, int32(1), calls.Load())
+
+	// 2nd Retrieve refreshes proactively before the 20s token actually expires.
+	creds2, err := regionalCfg.Credentials.Retrieve(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "ASIASECOND0000000002", creds2.AccessKeyID)
+	assert.Equal(t, int32(2), calls.Load())
+
+	// 3rd Retrieve reuses the cached 15m token without calling STS again.
+	creds3, err := regionalCfg.Credentials.Retrieve(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "ASIASECOND0000000002", creds3.AccessKeyID)
+	assert.Equal(t, int32(2), calls.Load())
+}
+
+func TestNewFactory_ConfiguresBaseCredentialsCacheExpiryWindow(t *testing.T) {
+	tokenPath := filepath.Join(t.TempDir(), "token")
+	require.NoError(t, os.WriteFile(tokenPath, []byte("dummy-jwt-token"), 0o600))
+
+	t.Setenv("AWS_ACCESS_KEY_ID", "")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "")
+	t.Setenv("AWS_SESSION_TOKEN", "")
+	t.Setenv("AWS_REGION", "us-east-1")
+	t.Setenv("AWS_ROLE_ARN", "arn:aws:iam::123456789012:role/irsa-role")
+	t.Setenv("AWS_WEB_IDENTITY_TOKEN_FILE", tokenPath)
+
+	factory, err := NewFactory(promslog.NewNopLogger(), promutil.NewScrapeMetrics(nil), jobsCfgWithDefaultRoleAndRegion1, false)
+	require.NoError(t, err)
+
+	cache, ok := factory.clients[defaultRole]["region1"].awsConfig.Credentials.(*aws.CredentialsCache)
+	require.True(t, ok, "expected base IRSA credentials to be wrapped in *aws.CredentialsCache")
+
+	opts := getOptions[aws.CredentialsCache, aws.CredentialsCacheOptions](cache)
+	assert.Equal(t, time.Minute, opts.ExpiryWindow)
+	assert.Equal(t, 0.5, opts.ExpiryWindowJitterFrac)
 }
 
 // getOptions uses reflection to pull the unexported options field off of any AWS Client
