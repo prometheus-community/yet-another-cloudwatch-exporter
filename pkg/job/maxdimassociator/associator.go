@@ -107,9 +107,10 @@ func NewAssociator(logger *slog.Logger, dimensionsRegexps []model.DimensionsRege
 			mappedResources[idx] = true
 		}
 
-		if len(m.dimensionsMapping) > 0 {
-			assoc.mappings = append(assoc.mappings, m)
-		}
+		// Keep empty mappings so metrics whose dimensions match a known resource
+		// regexp (e.g. TargetGroup when only LoadBalancer resources matched searchTags)
+		// are skipped instead of falling through as global metrics.
+		assoc.mappings = append(assoc.mappings, m)
 
 		// The mapping might end up as empty in cases e.g. where
 		// one of the regexps defined for the namespace doesn't match
