@@ -218,8 +218,24 @@ func (assoc Associator) AssociateMetricToResource(cwMetric *model.Metric) (*mode
 	// Otherwise, if we didn't find any regex mapping it means we can't
 	// correctly map the dimensions names to a resource arn regex,
 	// but we still want to keep the metric and create a "global" metric.
-	logger.Debug("associate loop end", "skip", mappingFound)
-	return nil, mappingFound
+	skip := mappingFound && !shouldKeepUnmatchedMetric(cwMetric)
+	logger.Debug("associate loop end", "skip", skip)
+	return nil, skip
+}
+
+// shouldKeepUnmatchedMetric returns true for metrics that can legitimately carry
+// dimension values referencing resources outside the scraped region or account,
+// where no local tagged resource match is possible.
+func shouldKeepUnmatchedMetric(cwMetric *model.Metric) bool {
+	// AWS/Backup emits cross-region and cross-account Copy Job metrics in the source
+	// region with BackupVaultName set to the destination vault (which resides in the
+	// destination region or account). Keep these unmatched metrics so they are exported
+	// instead of dropped.
+	if cwMetric.Namespace == "AWS/Backup" && strings.HasPrefix(cwMetric.MetricName, "NumberOfCopyJobs") {
+		return true
+	}
+
+	return false
 }
 
 // buildLabelsMap returns a map of labels names and values, as well as whether the dimension fixer was applied.
