@@ -479,6 +479,57 @@ func Test_getFilteredMetricDatas(t *testing.T) {
 				},
 			},
 		},
+		{
+			"backup cross-region copy job metric",
+			args{
+				region:           "us-east-1",
+				accountID:        "123123123123",
+				namespace:        "AWS/Backup",
+				dimensionRegexps: config.SupportedServices.GetService("AWS/Backup").ToModelDimensionsRegexp(),
+				resources: []*model.TaggedResource{
+					{
+						ARN:       "arn:aws:backup:us-east-1:123123123123:backup-vault:vaultSrc",
+						Namespace: "AWS/Backup",
+						Region:    "us-east-1",
+					},
+				},
+				metricsList: []*model.Metric{
+					{
+						MetricName: "NumberOfCopyJobsFailed",
+						Dimensions: []model.Dimension{
+							{Name: "BackupVaultName", Value: "vaultDst"},
+							{Name: "ResourceType", Value: "RDS"},
+						},
+						Namespace: "AWS/Backup",
+					},
+				},
+				m: &model.MetricConfig{
+					Name:       "NumberOfCopyJobsFailed",
+					Statistics: []string{"Sum"},
+					Period:     60,
+					Length:     600,
+					Delay:      120,
+				},
+			},
+			[]model.CloudwatchData{
+				{
+					MetricName: "NumberOfCopyJobsFailed",
+					Dimensions: []model.Dimension{
+						{Name: "BackupVaultName", Value: "vaultDst"},
+						{Name: "ResourceType", Value: "RDS"},
+					},
+					ResourceName: "global",
+					Namespace:    "AWS/Backup",
+					GetMetricDataProcessingParams: &model.GetMetricDataProcessingParams{
+						Statistic: "Sum",
+						Period:    60,
+						Length:    600,
+						Delay:     120,
+					},
+					MetricMigrationParams: model.MetricMigrationParams{},
+				},
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
