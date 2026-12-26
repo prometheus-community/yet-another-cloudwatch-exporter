@@ -103,6 +103,7 @@ func NewFactory(logger *slog.Logger, scrapeMetrics *promutil.ScrapeMetrics, jobs
 	endpointURLOverride := os.Getenv("AWS_ENDPOINT_URL")
 
 	options = append(options, aws_config.WithRetryMaxAttempts(5))
+	options = append(options, aws_config.WithCredentialsCacheOptions(credentialsCacheOptions))
 
 	c, err := aws_config.LoadDefaultConfig(context.TODO(), options...)
 	if err != nil {
@@ -451,6 +452,11 @@ func createStsOptions(stsRegion string, isDebugLoggingEnabled bool, endpointURLO
 
 var defaultRole = model.Role{}
 
+func credentialsCacheOptions(o *aws.CredentialsCacheOptions) {
+	o.ExpiryWindow = time.Minute
+	o.ExpiryWindowJitterFrac = 0.5
+}
+
 func awsConfigForRegion(r model.Role, c *aws.Config, region awsRegion, stsOptions func(*sts.Options)) *aws.Config {
 	regionalConfig := c.Copy()
 	regionalConfig.Region = region
@@ -467,7 +473,7 @@ func awsConfigForRegion(r model.Role, c *aws.Config, region awsRegion, stsOption
 			options.ExternalID = aws.String(r.ExternalID)
 		}
 	})
-	regionalConfig.Credentials = aws.NewCredentialsCache(credentials)
+	regionalConfig.Credentials = aws.NewCredentialsCache(credentials, credentialsCacheOptions)
 
 	return &regionalConfig
 }
