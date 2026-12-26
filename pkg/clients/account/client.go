@@ -16,6 +16,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync"
 
 	"github.com/aws/aws-sdk-go-v2/service/iam"
 	"github.com/aws/aws-sdk-go-v2/service/sts"
@@ -33,6 +34,10 @@ type client struct {
 	logger             *slog.Logger
 	getCallerIdentity  func(ctx context.Context, params *sts.GetCallerIdentityInput, optFns ...func(*sts.Options)) (*sts.GetCallerIdentityOutput, error)
 	listAccountAliases func(ctx context.Context, params *iam.ListAccountAliasesInput, optFns ...func(*iam.Options)) (*iam.ListAccountAliasesOutput, error)
+
+	aliasMu     sync.RWMutex
+	alias       string
+	aliasCached bool
 }
 
 func NewClient(logger *slog.Logger, stsClient *sts.Client, iamClient *iam.Client) Client {
@@ -43,7 +48,7 @@ func NewClient(logger *slog.Logger, stsClient *sts.Client, iamClient *iam.Client
 	}
 }
 
-func (c client) GetAccount(ctx context.Context) (string, error) {
+func (c *client) GetAccount(ctx context.Context) (string, error) {
 	result, err := c.getCallerIdentity(ctx, &sts.GetCallerIdentityInput{})
 	if err != nil {
 		return "", err
@@ -54,7 +59,21 @@ func (c client) GetAccount(ctx context.Context) (string, error) {
 	return *result.Account, nil
 }
 
-func (c client) GetAccountAlias(ctx context.Context) (string, error) {
+func (c *client) GetAccountAlias(ctx context.Context) (string, error) {
+	c.aliasMu.RLock()
+	if c.aliasCached {
+		alias := c.alias
+		c.aliasMu.RUnlock()
+		return alias, nil
+	}
+	c.aliasMu.RUnlock()
+
+	c.aliasMu.Lock()
+	defer c.aliasMu.Unlock()
+	if c.aliasCached {
+		return c.alias, nil
+	}
+
 	acctAliasOut, err := c.listAccountAliases(ctx, &iam.ListAccountAliasesInput{})
 	if err != nil {
 		return "", err
@@ -65,11 +84,14 @@ func (c client) GetAccountAlias(ctx context.Context) (string, error) {
 	// Since a single account can only have one alias, and an authenticated SDK session corresponds to a single account,
 	// the output can have at most one alias.
 	// https://docs.aws.amazon.com/IAM/latest/APIReference/API_ListAccountAliases.html
-	if len(acctAliasOut.AccountAliases) > 0 {
+	if acctAliasOut != nil && len(acctAliasOut.AccountAliases) > 0 {
 		possibleAccountAlias = acctAliasOut.AccountAliases[0]
 	}
 
-	return possibleAccountAlias, nil
+	c.alias = possibleAccountAlias
+	c.aliasCached = true
+
+	return c.alias, nil
 }
 
 // ResolveAlias returns the account alias for the given client. The account
