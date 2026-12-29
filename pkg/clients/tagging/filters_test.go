@@ -25,6 +25,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/databasemigrationservice"
 	dmstypes "github.com/aws/aws-sdk-go-v2/service/databasemigrationservice/types"
 	"github.com/aws/smithy-go/middleware"
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/require"
 
 	"github.com/prometheus-community/yet-another-cloudwatch-exporter/pkg/config"
@@ -188,6 +190,52 @@ func TestApiGatewayFilterFunc(t *testing.T) {
 			require.Equal(t, tc.outputResources, outputResources)
 		})
 	}
+}
+
+func TestApiGatewayFilterFuncReadsAllV2Pages(t *testing.T) {
+	// Pages of GetApis, keyed by the token that requests them.
+	pages := map[string]*apigatewayv2.GetApisOutput{
+		"":       {Items: []apigv2types.Api{{ApiId: aws.String("api1")}}, NextToken: aws.String("token2")},
+		"token2": {Items: []apigv2types.Api{{ApiId: aws.String("api2")}}, NextToken: aws.String("token3")},
+		"token3": {Items: []apigv2types.Api{{ApiId: aws.String("api3")}}},
+	}
+	var requestedTokens []string
+
+	registry := prometheus.NewRegistry()
+	c := client{
+		scrapeMetrics: promutil.NewScrapeMetrics(registry),
+		apiGatewayAPI: apiGatewayClientAdapter{
+			getRestApis: func(context.Context, *apigateway.GetRestApisInput, ...func(*apigateway.Options)) (*apigateway.GetRestApisOutput, error) {
+				return &apigateway.GetRestApisOutput{}, nil
+			},
+		},
+		apiGatewayV2API: apiGatewayV2ClientAdapter{
+			getApis: func(_ context.Context, params *apigatewayv2.GetApisInput, _ ...func(*apigatewayv2.Options)) (*apigatewayv2.GetApisOutput, error) {
+				token := aws.ToString(params.NextToken)
+				requestedTokens = append(requestedTokens, token)
+				page, ok := pages[token]
+				if !ok {
+					return nil, fmt.Errorf("unexpected token %q", token)
+				}
+				return page, nil
+			},
+		},
+	}
+
+	var resources []*model.TaggedResource
+	for _, id := range []string{"api1", "api2", "api3"} {
+		resources = append(resources, &model.TaggedResource{
+			ARN:       "arn:aws:apigateway:us-east-1::/apis/" + id,
+			Namespace: "apigateway",
+			Region:    "us-east-1",
+		})
+	}
+
+	got, err := ServiceFilters["AWS/ApiGateway"].FilterFunc(context.Background(), c, resources)
+	require.NoError(t, err)
+	require.Equal(t, resources, got)
+	require.Equal(t, []string{"", "token2", "token3"}, requestedTokens)
+	require.InDelta(t, 3, testutil.ToFloat64(c.scrapeMetrics.APIGatewayAPIV2Counter.Raw()), 0)
 }
 
 func TestDMSFilterFunc(t *testing.T) {
