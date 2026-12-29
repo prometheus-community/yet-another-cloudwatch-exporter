@@ -70,9 +70,20 @@ var ServiceFilters = map[string]ServiceFilter{
 				output.Items = append(output.Items, page.Items...)
 			}
 
-			outputV2, err := client.apiGatewayV2API.GetApis(ctx, &apigatewayv2.GetApisInput{})
-			if err != nil {
-				return nil, fmt.Errorf("error calling apigatewayv2.GetApis, %w", err)
+			// The SDK has no paginator for GetApis.
+			inputV2 := apigatewayv2.GetApisInput{}
+			outputV2 := apigatewayv2.GetApisOutput{}
+			for {
+				page, err := client.apiGatewayV2API.GetApis(ctx, &inputV2)
+				client.scrapeMetrics.APIGatewayAPIV2Counter.Inc()
+				if err != nil {
+					return nil, fmt.Errorf("error calling apigatewayv2.GetApis, %w", err)
+				}
+				outputV2.Items = append(outputV2.Items, page.Items...)
+				if aws.ToString(page.NextToken) == "" || aws.ToString(page.NextToken) == aws.ToString(inputV2.NextToken) {
+					break
+				}
+				inputV2.NextToken = page.NextToken
 			}
 
 			var outputResources []*model.TaggedResource
